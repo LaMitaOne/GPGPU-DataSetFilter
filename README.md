@@ -2,6 +2,8 @@
     
 A lightweight, zero-dependency **OpenGL 4.3 Compute Shader** filter for standard Delphi `TDataSet` components (`TFDMemTable`, `TFDQuery`, `TClientDataSet`, etc.).     
      
+You might think GPGPU & Compute Shaders in Delphi means thousands of lines of complicated boilerplate code... it's actually ~380 lines (including comments and the embedded shader). You can read the whole thing in 10 minutes!     
+      
 It demonstrates how to use modern **GPGPU (General-Purpose Computing on Graphics Processing Units)** in pure Delphi VCL applications—without any rendering window, external DLLs, CUDA, or OpenCL—to filter and search **millions of database records in just a few milliseconds**.     
     
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/LaMitaOne/GPGPU-DataSetFilter)    
