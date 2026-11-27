@@ -56,4 +56,14 @@ Hits := FGPUFilter.Filter('YUTA', 0, 0.0, TotalMatches);
 Before dispatching millions of rows in a production application, you may want to check whether the user's machine supports OpenGL 4.3 Compute Shaders, verify available VRAM (`Max SSBO Size`), or fall back to a classic CPU loop on older office hardware/VMs.     
      
 Check out **[Yutani-GPUInfo](https://github.com/LaMitaOne/Yutani-GPUInfo)** — a companion single-file, zero-dependency Delphi unit that detects OpenGL 4.3+ compute support, available VRAM, and real-world compute shader speed in ~15 ms.    
-      
+       
+## 💡 Beyond DataSets: What Else We Could Do With This Technique    
+     
+This headless `1×1` OpenGL 4.3 compute pattern isn't limited to `TDataSet` filtering — once your data sits in an SSBO, you effectively have a zero-dependency parallel coprocessor inside any standard VCL or console app. A few ideas to steal:     
+     
+- **🗄️ Lightweight In-Memory GPU Database Server *(Darian Miller's idea)*:** Run a headless background service that keeps hot tables permanently pinned in VRAM SSBOs and serves sub-millisecond filter, aggregation, and search queries to multiple clients over TCP or Named Pipes — no CUDA or heavy enterprise DB hardware required.     
+- **⚡ Real-Time Log & Telemetry Scanning:** Load hundreds of megabytes of server, build, or game logs into VRAM once and scan millions of lines for error codes, IP patterns, or time ranges in under 5 ms.     
+- **🧠 Local AI / RAG Vector Similarity Search:** Store tens of thousands of text embeddings (float vectors) in an SSBO and compute cosine similarity across all chunks in parallel — instant local semantic search without Python, FAISS, or external vector databases.     
+- **📊 Live Financial / Sensor Anomaly Detection:** Run moving averages, threshold checks, or correlation scans across millions of time-series ticks in real time without blocking the UI thread.    
+- **🔍 Bulk String Deduplication & Fuzzy Matching:** Compare, hash, or score massive string lists (e.g., CSV imports, customer records, asset paths) in parallel before touching the database.     
+- **🎵 Fast Audio / Signal Batch Processing:** Run parallel FFTs, envelope detection, or waveform searches across large audio buffers directly on the GPU.    
