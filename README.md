@@ -48,8 +48,10 @@ Hits := FGPUFilter.Filter('YUTA', 0, 0.0, TotalMatches);
 * Any Windows GPU/driver supporting **OpenGL 4.3+** (NVIDIA, AMD, or Intel integrated graphics).     
 * **No third-party DLLs** required.
 
-
+   
  Exe and sample project included    
+    
+GPU LogFileSearch https://github.com/LaMitaOne/GPGPU-LogFileSearch    
       
 ## Tip: Automatic GPU Capability & Fallback Detection      
      
