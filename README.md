@@ -1,10 +1,10 @@
 # GPGPU-DataSetFilter
     
-A lightweight, zero-dependency **OpenGL 4.3 Compute Shader** filter for standard Delphi `TDataSet` components (`TFDMemTable`, `TFDQuery`, `TClientDataSet`, etc.).     
+A lightweight, zero-dependency **GPU Compute Shader** filter for standard Delphi `TDataSet` components (`TFDMemTable`, `TFDQuery`, `TClientDataSet`, etc.) — supporting **OpenGL 4.3**, **OpenGL ES 3.1**, and **Vulkan 1.1+** across **VCL** and **FireMonkey (FMX)**.     
      
-You might think GPGPU & Compute Shaders in Delphi means thousands of lines of complicated boilerplate code... it's actually ~380 lines (including comments and the embedded shader). You can read the whole thing in 10 minutes!     
+You might think GPGPU & Compute Shaders in Delphi means thousands of lines of complicated boilerplate code... it's actually ~380 lines (including comments and the embedded shader). You can read the whole thing in 10 minutes!      
       
-It demonstrates how to use modern **GPGPU (General-Purpose Computing on Graphics Processing Units)** in pure Delphi VCL applications—without any rendering window, external DLLs, CUDA, or OpenCL—to filter and search **millions of database records in just a few milliseconds**.     
+It demonstrates how to use modern **GPGPU (General-Purpose Computing on Graphics Processing Units)** in pure Delphi applications—without any rendering window, external DLLs, CUDA, or OpenCL—to filter and search **millions of database records in just a few milliseconds**.     
     
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/LaMitaOne/GPGPU-DataSetFilter)    
      
@@ -24,6 +24,20 @@ Searching 1,000,000 records for substring `"yuta"` (`99,131` matches):
 1. **Headless OpenGL 4.3 Core Context:** `TDataSetGPUFilter` creates an invisible 1×1 dummy window (`STATIC`) to initialize an OpenGL 4.3 Core Profile context. No visible OpenGL viewport or game engine is required.       
 2. **Data-Oriented `std430` SSBO Layout:** `Attach()` reads the target columns from any `TDataSet` once and packs each row into a cache-friendly **32-byte struct** (`RecNo`, `Category`, `Amount`, and up to 16 uppercase ASCII characters packed into `uvec4`) uploaded to VRAM.           
 3. **Parallel Compute Dispatch:** `Filter()` dispatches 256-thread workgroups across all rows simultaneously. Matching row indices are collected via atomic counters (`atomicAdd`) into an output SSBO and read back to Delphi to drive `TDBGrid` via a fast `O(1)` lookup bitmask.      
+    
+## 🚀 Available Backends & Demos    
+    
+All filter units are **100% framework-independent** (no `Vcl.*` or `FMX.*` dependencies inside the GPU units) and include embedded shader binaries/sources with zero external DLLs or runtime shader compilers required:
+    
+| Unit | GPU API | Target Platforms | Included Demos |
+| :--- | :--- | :--- | :--- |
+| **`uDataSetGPUFilter.pas`** | **OpenGL 4.3** (Compute Shader + SSBO) | Windows (x86 / x64) | VCL & FireMonkey (FMX) |
+| **`uDataSetGLESFilter.pas`** | **OpenGL 4.3 / OpenGL ES 3.1** (WGL + headless EGL) | Windows, Android, Linux | FireMonkey (FMX) |
+| **`uDataSetVulkanFilter.pas`** | **Vulkan 1.1+** (embedded SPIR-V + raw `vulkan-1.dll` / `libvulkan.so`) | Windows, Linux, Android | VCL & FireMonkey (FMX) |
+| *`uDataSetMetalFilter.pas`* | *Apple Metal Compute (coming soon)* | *macOS, iOS* | *FireMonkey (FMX)* |
+    
+> 💡 **Cross-Platform & Mobile Support** inspired by **[Mauro Botta](https://github.com)** — enabling native GPU dataset filtering across VCL and FireMonkey (Windows, Linux, Android, and macOS/iOS).
+    
       
 
 ## Quick Start      
