@@ -1,20 +1,23 @@
-{*******************************************************************************
+﻿{*******************************************************************************
   Unit1.pas
-  Demo VCL application for uDataSetGPUFilter (OpenGL 4.3 Compute Shader)
+  FireMonkey demo application for uDataSetGPUFilter (OpenGL 4.3 Compute Shader)
 
   Populates an in-memory TFDMemTable with 1,000,000 rows, uploads the indexed
   columns to GPU VRAM, and compares real-time GPU filtering against a classic
   single-threaded CPU dataset scan.
+
+  FMX TStringGrid shows the first 2,000 matching rows (0-based Rows).
 *******************************************************************************}
 unit Unit1;
 
 interface
 
 uses
-  Winapi.Windows, Winapi.Messages, System.SysUtils, System.Variants, System.Classes,
-  System.Diagnostics, System.StrUtils, System.Types,
-  Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.Dialogs, Vcl.StdCtrls, Vcl.ExtCtrls,
-  Vcl.Grids, Vcl.DBGrids, Vcl.Samples.Spin,
+  System.SysUtils, System.Types, System.UITypes, System.Classes, System.Variants,
+  System.Diagnostics, System.StrUtils,
+  FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Dialogs, FMX.StdCtrls,
+  FMX.Controls.Presentation, FMX.Edit, FMX.ListBox, FMX.SpinBox,
+  FMX.Grid.Style, FMX.Grid, FMX.ScrollBox,
   Data.DB, FireDAC.Stan.Intf, FireDAC.Stan.Option, FireDAC.Stan.Param,
   FireDAC.Stan.Error, FireDAC.DatS, FireDAC.Phys.Intf, FireDAC.DApt.Intf,
   FireDAC.Comp.DataSet, FireDAC.Comp.Client,
@@ -24,17 +27,17 @@ type
   TForm1 = class(TForm)
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
+    procedure FormShow(Sender: TObject);
   private
     FpnlTop: TPanel;
     FedtSearch: TEdit;
     FcmbCategory: TComboBox;
-    FspnMinAmount: TSpinEdit;
+    FspnMinAmount: TSpinBox;
     FbtnBenchmarkCPU: TButton;
     FlblStats: TLabel;
-    FDBGrid: TDBGrid;
+    FStringGrid: TStringGrid;
 
     FMemTable: TFDMemTable;
-    FDataSource: TDataSource;
     FGPUFilter: TDataSetGPUFilter;
     FHitMask: array of Byte;
     FUseFilterMask: Boolean;
@@ -45,6 +48,7 @@ type
     procedure BenchmarkCPUClick(Sender: TObject);
     procedure MemTableFilterRecord(DataSet: TDataSet; var Accept: Boolean);
     procedure RunGPUFilter;
+    procedure PopulateGrid(const Hits: TIntegerDynArray; TotalMatches: Integer);
   public
   end;
 
@@ -53,10 +57,11 @@ var
 
 implementation
 
-{$R *.dfm}
+{$R *.fmx}
 
 const
   ROW_COUNT = 1000000; // 1 million sample records
+  MAX_GRID_ROWS = 2000;
 
   BRANDS: array[0..9] of string = (
     'YUTANI', 'ULTRA', 'NANO', 'HYPER', 'CYBER',
@@ -74,45 +79,45 @@ const
 procedure TForm1.BuildUI;
 var
   lbl1, lbl2, lbl3: TLabel;
+  Col: TStringColumn;
   I: Integer;
 begin
   Caption := 'Delphi GPGPU DataSet Filter (OpenGL 4.3 Compute Shader)';
   Width := 980;
   Height := 640;
-  Position := poScreenCenter;
 
   FpnlTop := TPanel.Create(Self);
   FpnlTop.Parent := Self;
-  FpnlTop.Align := alTop;
+  FpnlTop.Align := TAlignLayout.Top;
   FpnlTop.Height := 82;
-  FpnlTop.BevelOuter := bvNone;
+  FpnlTop.StyleLookup := 'panelstyle'; // default FMX panel look
+  // FMX TPanel has no BevelOuter; remove that VCL-only line.
 
   lbl1 := TLabel.Create(Self);
   lbl1.Parent := FpnlTop;
-  lbl1.Left := 12;
-  lbl1.Top := 10;
-  lbl1.Caption := 'Live Full-Text Search (GPU):';
+  lbl1.Position.X := 12;
+  lbl1.Position.Y := 10;
+  lbl1.Text := 'Live Full-Text Search (GPU):';
 
   FedtSearch := TEdit.Create(Self);
   FedtSearch.Parent := FpnlTop;
-  FedtSearch.Left := 12;
-  FedtSearch.Top := 28;
+  FedtSearch.Position.X := 12;
+  FedtSearch.Position.Y := 28;
   FedtSearch.Width := 220;
-  FedtSearch.TextHint := 'e.g. YUTANI, TERRAFORM, SENSOR...';
-  FedtSearch.OnChange := FilterChanged;
+  FedtSearch.TextPrompt := 'e.g. YUTANI, TERRAFORM, SENSOR...';
+  FedtSearch.OnChangeTracking := FilterChanged;
 
   lbl2 := TLabel.Create(Self);
   lbl2.Parent := FpnlTop;
-  lbl2.Left := 248;
-  lbl2.Top := 10;
-  lbl2.Caption := 'Category:';
+  lbl2.Position.X := 248;
+  lbl2.Position.Y := 10;
+  lbl2.Text := 'Category:';
 
   FcmbCategory := TComboBox.Create(Self);
   FcmbCategory.Parent := FpnlTop;
-  FcmbCategory.Left := 248;
-  FcmbCategory.Top := 28;
+  FcmbCategory.Position.X := 248;
+  FcmbCategory.Position.Y := 28;
   FcmbCategory.Width := 150;
-  FcmbCategory.Style := csDropDownList;
   FcmbCategory.Items.Add('All Categories');
   for I := 1 to 10 do
     FcmbCategory.Items.Add('Category ' + IntToStr(I));
@@ -121,50 +126,78 @@ begin
 
   lbl3 := TLabel.Create(Self);
   lbl3.Parent := FpnlTop;
-  lbl3.Left := 414;
-  lbl3.Top := 10;
-  lbl3.Caption := 'Min Amount:';
+  lbl3.Position.X := 414;
+  lbl3.Position.Y := 10;
+  lbl3.Text := 'Min Amount:';
 
-  FspnMinAmount := TSpinEdit.Create(Self);
+  FspnMinAmount := TSpinBox.Create(Self);
   FspnMinAmount.Parent := FpnlTop;
-  FspnMinAmount.Left := 414;
-  FspnMinAmount.Top := 28;
+  FspnMinAmount.Position.X := 414;
+  FspnMinAmount.Position.Y := 28;
   FspnMinAmount.Width := 100;
-  FspnMinAmount.MinValue := 0;
-  FspnMinAmount.MaxValue := 100000;
+  FspnMinAmount.Min := 0;
+  FspnMinAmount.Max := 100000;
   FspnMinAmount.Increment := 500;
   FspnMinAmount.Value := 0;
   FspnMinAmount.OnChange := FilterChanged;
 
   FbtnBenchmarkCPU := TButton.Create(Self);
   FbtnBenchmarkCPU.Parent := FpnlTop;
-  FbtnBenchmarkCPU.Left := 532;
-  FbtnBenchmarkCPU.Top := 26;
+  FbtnBenchmarkCPU.Position.X := 532;
+  FbtnBenchmarkCPU.Position.Y := 26;
   FbtnBenchmarkCPU.Width := 185;
   FbtnBenchmarkCPU.Height := 25;
-  FbtnBenchmarkCPU.Caption := 'Benchmark CPU Loop';
+  FbtnBenchmarkCPU.Text := 'Benchmark CPU Loop';
   FbtnBenchmarkCPU.OnClick := BenchmarkCPUClick;
 
   FlblStats := TLabel.Create(Self);
   FlblStats.Parent := FpnlTop;
-  FlblStats.Left := 12;
-  FlblStats.Top := 58;
-  FlblStats.Font.Style := [fsBold];
-  FlblStats.Caption := 'Initializing...';
+  FlblStats.Position.X := 12;
+  FlblStats.Position.Y := 58;
+  FlblStats.Width := 950;
+  FlblStats.AutoSize := True;
+  FlblStats.StyledSettings := FlblStats.StyledSettings - [TStyledSetting.Style];
+  FlblStats.Font.Style := [TFontStyle.fsBold];
+  FlblStats.Text := 'Initializing...';
 
-  FDBGrid := TDBGrid.Create(Self);
-  FDBGrid.Parent := Self;
-  FDBGrid.Align := alClient;
-  FDBGrid.Options := FDBGrid.Options + [dgRowSelect, dgAlwaysShowSelection];
+  FStringGrid := TStringGrid.Create(Self);
+  FStringGrid.Parent := Self;
+  FStringGrid.Align := TAlignLayout.Client;
+  FStringGrid.RowCount := 0;
+  // NOTE: In FMX, ColumnCount is read-only — create columns via AddObject.
+  // Columns are added once in FormCreate after FMemTable exists (see below).
 end;
 
 procedure TForm1.FormCreate(Sender: TObject);
 var
   SW: TStopwatch;
+  Col: TStringColumn;
 begin
   BuildUI;
 
-  FDataSource := TDataSource.Create(Self);
+  // Create TStringColumn objects for the grid (FMX requires AddObject, not ColumnCount)
+  Col := TStringColumn.Create(FStringGrid);
+  Col.Header := 'ID';
+  Col.Width := 80;
+  FStringGrid.AddObject(Col);
+
+  Col := TStringColumn.Create(FStringGrid);
+  Col.Header := 'Category';
+  Col.Width := 80;
+  FStringGrid.AddObject(Col);
+
+  Col := TStringColumn.Create(FStringGrid);
+  Col.Header := 'Amount';
+  Col.Width := 110;
+  FStringGrid.AddObject(Col);
+
+  Col := TStringColumn.Create(FStringGrid);
+  Col.Header := 'ProductName';
+  Col.Width := 300;
+  FStringGrid.AddObject(Col);
+
+  FStringGrid.RowCount := 0;
+
   FMemTable := TFDMemTable.Create(Self);
   FMemTable.OnFilterRecord := MemTableFilterRecord;
 
@@ -173,14 +206,12 @@ begin
   FMemTable.FieldDefs.Add('Amount', ftFloat);
   FMemTable.FieldDefs.Add('ProductName', ftString, 40);
   FMemTable.CreateDataSet;
-  FDataSource.DataSet := FMemTable;
-  FDBGrid.DataSource := FDataSource;
 
-  Screen.Cursor := crHourGlass;
+  Self.Cursor := crHourGlass;
   try
     GenerateSampleData(ROW_COUNT);
 
-    FGPUFilter := TDataSetGPUFilter.Create(100000);
+    FGPUFilter := TDataSetGPUFilter.Create(MAX_GRID_ROWS);
     SetLength(FHitMask, ROW_COUNT + 2);
 
     // Upload the entire dataset once into GPU VRAM
@@ -188,10 +219,43 @@ begin
     FGPUFilter.Attach(FMemTable, 'Category', 'Amount', 'ProductName');
     SW.Stop;
 
-    FlblStats.Caption := Format('Ready: %d rows uploaded to VRAM (%d MB) in %.1f ms.',
+    FlblStats.Text := Format('Ready: %d rows uploaded to VRAM (%d MB) in %.1f ms.',
       [ROW_COUNT, (ROW_COUNT * SizeOf(TGPUDataRow)) div (1024 * 1024), SW.Elapsed.TotalMilliseconds]);
   finally
-    Screen.Cursor := crDefault;
+    Self.Cursor := crDefault;
+  end;
+end;
+
+procedure TForm1.FormShow(Sender: TObject);
+var
+  I, N: Integer;
+begin
+  // Guard: only run once
+  OnShow := nil;
+
+  // In FMX, Cells[] assignments during FormCreate (before the form is shown)
+  // get discarded — populate the initial view now, wrapped in BeginUpdate/EndUpdate.
+  FStringGrid.BeginUpdate;
+  try
+    FMemTable.DisableControls;
+    try
+      FMemTable.First;
+      N := 0;
+      while (not FMemTable.Eof) and (N < MAX_GRID_ROWS) do
+      begin
+        FStringGrid.RowCount := N + 1;
+        FStringGrid.Cells[0, N] := FMemTable.FieldByName('ID').AsString;
+        FStringGrid.Cells[1, N] := FMemTable.FieldByName('Category').AsString;
+        FStringGrid.Cells[2, N] := FMemTable.FieldByName('Amount').AsString;
+        FStringGrid.Cells[3, N] := FMemTable.FieldByName('ProductName').AsString;
+        Inc(N);
+        FMemTable.Next;
+      end;
+    finally
+      FMemTable.EnableControls;
+    end;
+  finally
+    FStringGrid.EndUpdate;
   end;
 end;
 
@@ -235,11 +299,40 @@ begin
   RunGPUFilter;
 end;
 
+procedure TForm1.PopulateGrid(const Hits: TIntegerDynArray; TotalMatches: Integer);
+var
+  I, N: Integer;
+begin
+  FStringGrid.BeginUpdate;
+  try
+    FMemTable.DisableControls;
+    try
+      N := 0;
+      I := 0;
+      while (I < Length(Hits)) and (N < MAX_GRID_ROWS) do
+      begin
+        FMemTable.RecNo := Hits[I]; // fast direct seek, not Locate
+        FStringGrid.RowCount := N + 1;
+        FStringGrid.Cells[0, N] := FMemTable.FieldByName('ID').AsString;
+        FStringGrid.Cells[1, N] := FMemTable.FieldByName('Category').AsString;
+        FStringGrid.Cells[2, N] := FMemTable.FieldByName('Amount').AsString;
+        FStringGrid.Cells[3, N] := FMemTable.FieldByName('ProductName').AsString;
+        Inc(N);
+        Inc(I);
+      end;
+    finally
+      FMemTable.EnableControls;
+    end;
+  finally
+    FStringGrid.EndUpdate;
+  end;
+end;
+
 procedure TForm1.RunGPUFilter;
 var
   SW: TStopwatch;
   Hits: TIntegerDynArray;
-  TotalMatches, I: Integer;
+  TotalMatches, I, N: Integer;
   HasFilter: Boolean;
 begin
   if not Assigned(FGPUFilter) then Exit;
@@ -249,7 +342,31 @@ begin
   begin
     FUseFilterMask := False;
     FMemTable.Filtered := False;
-    FlblStats.Caption := Format('Showing all %d rows (no filter active).', [ROW_COUNT]);
+    FlblStats.Text := Format('Showing all %d rows (no filter active).', [ROW_COUNT]);
+
+    // Repopulate the grid with the first rows
+    FStringGrid.BeginUpdate;
+    try
+      FMemTable.DisableControls;
+      try
+        FMemTable.First;
+        N := 0;
+        while (not FMemTable.Eof) and (N < MAX_GRID_ROWS) do
+        begin
+          FStringGrid.RowCount := N + 1;
+          FStringGrid.Cells[0, N] := FMemTable.FieldByName('ID').AsString;
+          FStringGrid.Cells[1, N] := FMemTable.FieldByName('Category').AsString;
+          FStringGrid.Cells[2, N] := FMemTable.FieldByName('Amount').AsString;
+          FStringGrid.Cells[3, N] := FMemTable.FieldByName('ProductName').AsString;
+          Inc(N);
+          FMemTable.Next;
+        end;
+      finally
+        FMemTable.EnableControls;
+      end;
+    finally
+      FStringGrid.EndUpdate;
+    end;
     Exit;
   end;
 
@@ -258,7 +375,7 @@ begin
   Hits := FGPUFilter.Filter(FedtSearch.Text, FcmbCategory.ItemIndex, FspnMinAmount.Value, TotalMatches);
   SW.Stop;
 
-  // Update fast O(1) lookup bitmask for TDBGrid display
+  // Update fast O(1) lookup bitmask (used by the CPU benchmark comparison path)
   if Length(FHitMask) > 0 then
     FillChar(Pointer(FHitMask)^, Length(FHitMask), 0);
 
@@ -267,18 +384,21 @@ begin
       FHitMask[Hits[I]] := 1;
 
   FUseFilterMask := True;
+
+  // Populate grid directly from Hits[] using RecNo (fast seek)
+  PopulateGrid(Hits, TotalMatches);
+
+  // Apply filter mask to the underlying dataset (keeps RecNo positions consistent)
   FMemTable.DisableControls;
   try
     FMemTable.Filtered := False;
     FMemTable.Filtered := True;
-    if Length(Hits) > 0 then
-      FMemTable.First;
   finally
     FMemTable.EnableControls;
   end;
 
-  FlblStats.Caption := Format('GPU Filter: %d matches found in %.2f ms! (Grid capped at %d rows)',
-    [TotalMatches, SW.Elapsed.TotalMilliseconds, FGPUFilter.MaxResults]);
+  FlblStats.Text := Format('GPU Filter: %d matches found in %.2f ms! (Grid capped at %d rows)',
+    [TotalMatches, SW.Elapsed.TotalMilliseconds, MAX_GRID_ROWS]);
 end;
 
 procedure TForm1.MemTableFilterRecord(DataSet: TDataSet; var Accept: Boolean);
@@ -343,4 +463,3 @@ begin
 end;
 
 end.
-
