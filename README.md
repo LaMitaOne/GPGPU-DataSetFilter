@@ -18,12 +18,16 @@ Searching 1,000,000 records for substring `"yuta"` (`99,131` matches):
 | :--- | :---: | :---: | :---: |     
 | **Classic CPU Loop (`TDataSet` scan)** | 99,131 | `623.90 ms` | 1× |     
 | **GPU Compute Shader (`uDataSetGPUFilter`)** | 99,131 | **`3.69 ms`** | **~169× faster** |     
-     
-## How It Works     
-     
-1. **Headless OpenGL 4.3 Core Context:** `TDataSetGPUFilter` creates an invisible 1×1 dummy window (`STATIC`) to initialize an OpenGL 4.3 Core Profile context. No visible OpenGL viewport or game engine is required.       
-2. **Data-Oriented `std430` SSBO Layout:** `Attach()` reads the target columns from any `TDataSet` once and packs each row into a cache-friendly **32-byte struct** (`RecNo`, `Category`, `Amount`, and up to 16 uppercase ASCII characters packed into `uvec4`) uploaded to VRAM.           
-3. **Parallel Compute Dispatch:** `Filter()` dispatches 256-thread workgroups across all rows simultaneously. Matching row indices are collected via atomic counters (`atomicAdd`) into an output SSBO and read back to Delphi to drive `TDBGrid` via a fast `O(1)` lookup bitmask.      
+      
+## How It Works   
+   
+1. **Headless GPU Compute Context (Zero Viewport / Zero Engine):**
+   - **OpenGL 4.3 (`uDataSetGPUFilter`):** Creates an invisible 1×1 dummy window (`STATIC`) to initialize a headless WGL OpenGL 4.3 Core Profile context.
+   - **OpenGL ES 3.1 (`uDataSetGLESFilter`):** Uses WGL on Windows and a headless `EGL` Pbuffer context (`libEGL` / `libGLESv2`) on Android and Linux.
+   - **Vulkan 1.1+ (`uDataSetVulkanFilter`):** Loads `vulkan-1.dll` / `libvulkan.so` dynamically, selects a compute-capable queue family, and loads an embedded pre-compiled **SPIR-V** compute shader with zero external SDKs.
+2. **Data-Oriented 32-Byte GPU Struct Layout:** `Attach()` reads the target columns from any `TDataSet` once and packs each row into a cache-friendly **32-byte struct** (`RecNo` / `Category`, `Amount`, and uppercase ASCII characters packed into 32-bit words) uploaded once into VRAM (`SSBO` / Vulkan Storage Buffer).
+3. **Parallel Compute Dispatch:** `Filter()` dispatches 256-thread workgroups across all rows simultaneously. Matching row indices are collected via atomic counters (`atomicAdd`) into an output buffer and read back to Delphi to drive VCL (`TDBGrid` via an `O(1)` lookup bitmask) or FireMonkey (`TStringGrid`) in real time.
+    
     
 ## 🚀 Available Backends & Demos    
     
