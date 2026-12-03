@@ -2,7 +2,7 @@
     
 A lightweight, zero-dependency **GPU Compute Shader** filter for standard Delphi `TDataSet` components (`TFDMemTable`, `TFDQuery`, `TClientDataSet`, etc.) — supporting **OpenGL 4.3**, **OpenGL ES 3.1**, and **Vulkan 1.1+** across **VCL** and **FireMonkey (FMX)**.     
      
-You might think GPGPU & Compute Shaders in Delphi means thousands of lines of complicated boilerplate code... it's actually ~380 lines (including comments and the embedded shader). You can read the whole thing in 10 minutes!      
+You might think GPGPU & Compute Shaders in Delphi means thousands of lines of complicated boilerplate code... it's actually ~380 lines (OpenGL Version including comments and the embedded shader). You can read the whole thing in 10 minutes!      
       
 It demonstrates how to use modern **GPGPU (General-Purpose Computing on Graphics Processing Units)** in pure Delphi applications—without any rendering window, external DLLs, CUDA, or OpenCL—to filter and search **millions of database records in just a few milliseconds**.     
     
