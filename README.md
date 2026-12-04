@@ -8,7 +8,7 @@ It demonstrates how to use modern **GPGPU (General-Purpose Computing on Graphics
     
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/LaMitaOne/GPGPU-DataSetFilter)    
      
-<img width="960" height="629" alt="Unbenannt" src="https://github.com/user-attachments/assets/c1b536a5-ea32-43ad-89f3-3d9cdb154b3f" />
+<img height="300" alt="Unbenannt" src="https://github.com/user-attachments/assets/c1b536a5-ea32-43ad-89f3-3d9cdb154b3f" />
      
 ## Benchmark (1,000,000 Rows — Ryzen 5 4500U Integrated Vega 6)     
      
@@ -44,8 +44,15 @@ All filter units are **100% framework-independent** (no `Vcl.*` or `FMX.*` depen
 | **`uDataSetMetalFilter.pas`** | **Apple Metal** (embedded MSL compute kernel + shared memory) | macOS, iOS *(community testing welcome)* | FireMonkey (FMX) |
     
 > 💡 **Cross-Platform & Mobile Support** inspired by **[Mauro Botta](https://github.com)** — enabling native GPU dataset filtering across VCL and FireMonkey (Windows, Linux, Android, and macOS/iOS).
+
     
-      
+<img height="300" alt="photo_2026-12-04_12-07-41" src="https://github.com/user-attachments/assets/4beff776-cde6-4b5d-a1e8-33d3ef3091b8" />
+
+Apple M2 PRO -16 GB    
+
+<img height="200" alt="photo_2026-12-04_13-32-39" src="https://github.com/user-attachments/assets/67c76814-a3ff-4894-abc9-1812e1078d70" />
+
+iphone 13 PRO
 
 ## Quick Start      
 
