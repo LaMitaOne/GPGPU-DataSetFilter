@@ -41,7 +41,7 @@ All filter units are **100% framework-independent** (no `Vcl.*` or `FMX.*` depen
 | **`uDataSetGPUFilter.pas`** | **OpenGL 4.3** (Compute Shader + SSBO) | Windows (x86 / x64) | VCL & FireMonkey (FMX) |
 | **`uDataSetGLESFilter.pas`** | **OpenGL 4.3 / OpenGL ES 3.1** (WGL + headless EGL) | Windows, Android, Linux | FireMonkey (FMX) |
 | **`uDataSetVulkanFilter.pas`** | **Vulkan 1.1+** (embedded SPIR-V + raw `vulkan-1.dll` / `libvulkan.so`) | Windows, Linux, Android | VCL & FireMonkey (FMX) |
-| **`uDataSetMetalFilter.pas`** | **Apple Metal** (embedded MSL compute kernel + shared memory) | macOS, iOS *(community testing welcome)* | FireMonkey (FMX) |
+| **`uDataSetMetalFilter.pas`** | **Apple Metal** (embedded MSL compute kernel + shared memory) | macOS, iOS | FireMonkey (FMX) |
     
 > 💡 **Cross-Platform & Mobile Support** inspired by **[Mauro Botta](https://github.com)** — enabling native GPU dataset filtering across VCL and FireMonkey (Windows, Linux, Android, and macOS/iOS).
 
