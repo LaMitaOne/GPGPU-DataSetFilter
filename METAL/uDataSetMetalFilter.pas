@@ -34,7 +34,11 @@ type
   private
     FInitialized: Boolean;
     FMaxResults, FRowCount: Integer;
+
+
     {$IFDEF MACOS}
+
+
     FDevice: MTLDevice;
     FLibrary: MTLLibrary;
     FFunction: MTLFunction;
@@ -61,7 +65,11 @@ implementation
 {$IFDEF MACOS}
 
 uses
-  Macapi.Foundation;
+  {$IFDEF IOS}
+  iOSapi.CocoaTypes, iOSapi.Foundation;
+  {$ELSE}
+  Macapi.CocoaTypes, Macapi.Foundation;
+  {$ENDIF}
 
 const
   MTLResourceStorageModeShared = 0;
@@ -69,7 +77,7 @@ const
   MSL_SOURCE: string = '#include <metal_stdlib>'#10 + 'using namespace metal;'#10 + 'struct DataRow {'#10 + '    int32_t recNo;'#10 + '    int32_t category;'#10 + '    float   amount;'#10 + '    int32_t reserved;'#10 + '    uint32_t textPack[4];'#10 + '};'#10 + 'struct FilterParams {'#10 + '    int32_t  rowCount;'#10 + '    int32_t  targetCategory;'#10 + '    float    minAmount;'#10 + '    int32_t  searchLen;'#10 + '    uint32_t searchPack[4];'#10 + '};'#10 +
     'kernel void datasetFilterKernel(const device DataRow* rows       [[buffer(0)]],'#10 + '                                device int32_t* hitRecNos          [[buffer(1)]],'#10 + '                                device atomic_uint* counters       [[buffer(2)]],'#10 + '                                constant FilterParams& params      [[buffer(3)]],'#10 + '                                uint2 tid [[thread_position_in_grid]]) {'#10 + '    if (tid.x >= (uint)params.rowCount) return;'#10 +
     '    DataRow r = rows[tid.x];'#10 + '    if (params.targetCategory > 0 && r.category != params.targetCategory) return;'#10 + '    if (r.amount < params.minAmount) return;'#10 + '    if (params.searchLen > 0) {'#10 + '        if (params.searchLen > 16) return;'#10 + '        bool matched = false;'#10 + '        int maxStart = 16 - params.searchLen;'#10 + '        for (int start = 0; start <= maxStart; ++start) {'#10 + '            bool ok = true;'#10 +
-    '            for (int j = 0; j < params.searchLen; ++j) {'#10 + '                uint rc = r.textPack[(start + j) >> 2] >> (((start + j) & 3) * 8) & 0xFFu;'#10 + '                uint sc = params.searchPack[j >> 2] >> ((j & 3) * 8) & 0xFFu;'#10 + '                if (rc == 0u || rc != sc) { ok = false; break; }'#10 + '            }'#10 + '            if (ok) { matched = true; break; }'#10 + '        }'#10 + '        if (!matched) return;'#10 + '    }'#10 + '    uint slot = atomic_fetch_add_explicit(&counters[0], 1u, memory_order_relaxed);'#10 + '    if (slot < counters[1]) {'#10 + '        hitRecNos[slot] = r.recNo;'#10 + '    }'#10 + '}';
+    '            for (int j = 0; j < params.searchLen; ++j) {'#10 + '                uint rc = r.textPack[(start + j) >> 2] >> (((start + j) & 3) * 8) & 0xFFu;'#10 + '                uint sc = params.searchPack[j >> 2] >> ((j & 3) * 8) & 0xFFu;'#10 + '                if (rc == 0u || rc != sc) { ok = false; break; }'#10 + '            }'#10 + '            if (ok) { matched = true; break; }'#10 + '        }'#10 + '        if (!matched) return;'#10 + '    }'#10 + '    uint slot = atomic_fetch_add_explicit(&counters[0], 1u, memory_order_relaxed);'#10 + '    if (slot < atomic_load_explicit(&counters[1], memory_order_relaxed)) {'#10 + '        hitRecNos[slot] = r.recNo;'#10 + '    }'#10 + '}';
 {$ENDIF}
 
 { TDataSetMetalFilter }
@@ -94,12 +102,13 @@ end;
 {$IFDEF MACOS}
 procedure TDataSetMetalFilter.InitMetal;
 var
-  Err: Pointer;
+  Err, DevPtr: Pointer;
 begin
   Err := nil;
-  FDevice := MTLCreateSystemDefaultDevice();
-  if FDevice = nil then
+  DevPtr := MTLCreateSystemDefaultDevice();
+  if DevPtr = nil then
     raise Exception.Create('No Metal-capable GPU found (MTLCreateSystemDefaultDevice failed).');
+  FDevice := TMTLDevice.Wrap(DevPtr);
   FQueue := FDevice.newCommandQueue();
   if FQueue = nil then
     raise Exception.Create('newCommandQueue failed.');
@@ -122,8 +131,8 @@ begin
     else
       raise Exception.Create('newComputePipelineState failed.');
   end;
-  FOutputBuf := FDevice.newBufferWithLengthOptions(FMaxResults * SizeOf(Int32), MTLResourceStorageModeShared);
-  FCounterBuf := FDevice.newBufferWithLengthOptions(2 * SizeOf(UInt32), MTLResourceStorageModeShared);
+  FOutputBuf := FDevice.newBufferWithLength(FMaxResults * SizeOf(Int32), MTLResourceStorageModeShared);
+  FCounterBuf := FDevice.newBufferWithLength(2 * SizeOf(UInt32), MTLResourceStorageModeShared);
   if (FOutputBuf = nil) or (FCounterBuf = nil) then
     raise Exception.Create('newBufferWithLength failed.');
   FInitialized := True;
@@ -216,13 +225,13 @@ begin
     if FRowCount > 0 then
     begin
       ByteSize := NSUInteger(FRowCount) * SizeOf(TGPUDataRow);
-      FInputBuf := FDevice.newBufferWithLengthOptions(ByteSize, MTLResourceStorageModeShared);
+      FInputBuf := FDevice.newBufferWithLength(ByteSize, MTLResourceStorageModeShared);
       if FInputBuf = nil then
         raise Exception.Create('newBufferWithLength failed for input rows.');
       Move(Pointer(Rows)^, FInputBuf.contents^, ByteSize);
     end
     else
-      FInputBuf := FDevice.newBufferWithLengthOptions(SizeOf(TGPUDataRow), MTLResourceStorageModeShared);
+      FInputBuf := FDevice.newBufferWithLength(SizeOf(TGPUDataRow), MTLResourceStorageModeShared);
   finally
     if ADataSet.BookmarkValid(Bm) then
       ADataSet.GotoBookmark(Bm);
@@ -242,7 +251,7 @@ end;
 
 procedure TDataSetMetalFilter.ReadCounter(out ACount: UInt32);
 begin
-  ACount := PUInt32(FCounterBuf.contents)^;
+  ACount := PCardinal(FCounterBuf.contents)^;
 end;
 
 function TDataSetMetalFilter.Filter(const ASearchText: string; ACategory: Integer; AMinAmount: Single; out ATotalMatches: Integer): TArray<Integer>;
@@ -263,7 +272,7 @@ var
   Cmd: MTLCommandBuffer;
   Enc: MTLComputeCommandEncoder;
   GridSize, GroupSize: MTLSize;
-  HitsPtr: PInt32;
+  HitsPtr: PInteger;
 begin
   ATotalMatches := 0;
   Result := nil;
@@ -273,8 +282,8 @@ begin
   CountVal := 0;
   MaxVal := UInt32(FMaxResults);
 
-  PUInt32(FCounterBuf.contents)^ := CountVal;
-  PUInt32(NativeUInt(FCounterBuf.contents) + SizeOf(UInt32))^ := MaxVal;
+  PCardinal(FCounterBuf.contents)^ := CountVal;
+  PCardinal(NativeUInt(FCounterBuf.contents) + SizeOf(UInt32))^ := MaxVal;
   CleanSearch := UpperCase(Trim(ASearchText));
   SearchLen := Length(CleanSearch);
   if SearchLen > 16 then
@@ -291,17 +300,17 @@ begin
   Cmd := FQueue.commandBuffer();
   Enc := Cmd.computeCommandEncoder();
   Enc.setComputePipelineState(FPipeline);
-  Enc.setBufferOffsetAtIndex(FInputBuf, 0, 0);
-  Enc.setBufferOffsetAtIndex(FOutputBuf, 0, 1);
-  Enc.setBufferOffsetAtIndex(FCounterBuf, 0, 2);
-  Enc.setBytesLengthAtIndex(@Params, SizeOf(Params), 3);
+  Enc.setBuffer(FInputBuf, 0, 0);
+  Enc.setBuffer(FOutputBuf, 0, 1);
+  Enc.setBuffer(FCounterBuf, 0, 2);
+  Enc.setBytes(@Params, SizeOf(Params), 3);
   GridSize.width := NSUInteger((FRowCount + THREADS_PER_GROUP - 1) div THREADS_PER_GROUP);
   GridSize.height := 1;
   GridSize.depth := 1;
   GroupSize.width := THREADS_PER_GROUP;
   GroupSize.height := 1;
   GroupSize.depth := 1;
-  Enc.dispatchThreadgroupsThreadsPerThreadgroup(GridSize, GroupSize);
+  Enc.dispatchThreadgroups(GridSize, GroupSize);
   Enc.endEncoding();
   Cmd.commit();
   Cmd.waitUntilCompleted();
@@ -313,7 +322,7 @@ begin
   if CopyCount > 0 then
   begin
     SetLength(Result, CopyCount);
-    HitsPtr := PInt32(FOutputBuf.contents);
+    HitsPtr := PInteger(FOutputBuf.contents);
     Move(HitsPtr^, Pointer(Result)^, CopyCount * SizeOf(Int32));
   end;
 end;

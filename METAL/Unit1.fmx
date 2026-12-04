@@ -3,7 +3,7 @@ object Form1: TForm1
   Top = 0
   Caption = 'Form1'
   ClientHeight = 640
-  ClientWidth = 980
+  ClientWidth = 475
   Position = ScreenCenter
   FormFactor.Width = 320
   FormFactor.Height = 480
@@ -12,4 +12,24 @@ object Form1: TForm1
   OnDestroy = FormDestroy
   OnShow = FormShow
   DesignerMasterStyle = 0
+  object Panel1: TPanel
+    Align = Top
+    Size.Width = 475.000000000000000000
+    Size.Height = 17.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 0
+  end
+  object memoLog: TMemo
+    Touch.InteractiveGestures = [Pan, LongTap, DoubleTap]
+    DataDetectorTypes = []
+    Align = Right
+    Position.X = 159.000000000000000000
+    Position.Y = 17.000000000000000000
+    Size.Width = 316.000000000000000000
+    Size.Height = 623.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 1
+    Viewport.Width = 312.000000000000000000
+    Viewport.Height = 619.000000000000000000
+  end
 end

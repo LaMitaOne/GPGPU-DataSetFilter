@@ -21,10 +21,12 @@ uses
   Data.DB, FireDAC.Stan.Intf, FireDAC.Stan.Option, FireDAC.Stan.Param,
   FireDAC.Stan.Error, FireDAC.DatS, FireDAC.Phys.Intf, FireDAC.DApt.Intf,
   FireDAC.Comp.DataSet, FireDAC.Comp.Client,
-  uDataSetMetalFilter;
+  uDataSetMetalFilter, FMX.Memo.Types, FMX.Memo;
 
 type
   TForm1 = class(TForm)
+    Panel1: TPanel;
+    memoLog: TMemo;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormShow(Sender: TObject);
@@ -427,6 +429,7 @@ var
   TargetCat, CpuMatches: Integer;
   MinAmt: Single;
   FldCat, FldAmt, FldTxt: TField;
+  sText:String;
 begin
   SearchUpper := UpperCase(Trim(FedtSearch.Text));
   TargetCat := FcmbCategory.ItemIndex;
@@ -461,10 +464,13 @@ begin
   if FUseFilterMask then
     FMemTable.Filtered := True;
 
-  ShowMessage(Format('Classic CPU Loop over %d rows:'#13#10 +
+  sText := Format('Classic CPU Loop over %d rows:'#13#10 +
     'Matches: %d'#13#10 +
     'Duration: %.2f ms',
-    [ROW_COUNT, CpuMatches, SW.Elapsed.TotalMilliseconds]));
+    [ROW_COUNT, CpuMatches, SW.Elapsed.TotalMilliseconds]);
+
+  memoLog.Lines.Add(sText);
+//  ShowMessage(sText);
 end;
 
 end.
