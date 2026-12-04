@@ -1,6 +1,6 @@
 # GPGPU-DataSetFilter
     
-A lightweight, zero-dependency **GPU Compute Shader** filter for standard Delphi `TDataSet` components (`TFDMemTable`, `TFDQuery`, `TClientDataSet`, etc.) — supporting **OpenGL 4.3**, **OpenGL ES 3.1**, and **Vulkan 1.1+** across **VCL** and **FireMonkey (FMX)**.     
+A lightweight, zero-dependency **GPU Compute Shader** filter for standard Delphi `TDataSet` components (`TFDMemTable`, `TFDQuery`, `TClientDataSet`, etc.) — supporting **OpenGL 4.3**, **OpenGL ES 3.1**, **METAL**, and **Vulkan 1.1+** across **VCL** and **FireMonkey (FMX)**.     
      
 You might think GPGPU & Compute Shaders in Delphi means thousands of lines of complicated boilerplate code... it's actually ~380 lines (OpenGL Version including comments and the embedded shader). You can read the whole thing in 10 minutes!      
       
@@ -25,6 +25,9 @@ Searching 1,000,000 records for substring `"yuta"` (`99,131` matches):
    - **OpenGL 4.3 (`uDataSetGPUFilter`):** Creates an invisible 1×1 dummy window (`STATIC`) to initialize a headless WGL OpenGL 4.3 Core Profile context.
    - **OpenGL ES 3.1 (`uDataSetGLESFilter`):** Uses WGL on Windows and a headless `EGL` Pbuffer context (`libEGL` / `libGLESv2`) on Android and Linux.
    - **Vulkan 1.1+ (`uDataSetVulkanFilter`):** Loads `vulkan-1.dll` / `libvulkan.so` dynamically, selects a compute-capable queue family, and loads an embedded pre-compiled **SPIR-V** compute shader with zero external SDKs.
+   - **Apple Metal (`uDataSetMetalFilter`):** Uses `MTLCreateSystemDefaultDevice` on macOS/iOS (`{$IFDEF MACOS}`) with an embedded Metal Shading Language (`MSL`) compute kernel and zero-copy `MTLResourceStorageModeShared` buffers (with a safe stub fallback on non-Apple targets).    v
+
+
 2. **Data-Oriented 32-Byte GPU Struct Layout:** `Attach()` reads the target columns from any `TDataSet` once and packs each row into a cache-friendly **32-byte struct** (`RecNo` / `Category`, `Amount`, and uppercase ASCII characters packed into 32-bit words) uploaded once into VRAM (`SSBO` / Vulkan Storage Buffer).
 3. **Parallel Compute Dispatch:** `Filter()` dispatches 256-thread workgroups across all rows simultaneously. Matching row indices are collected via atomic counters (`atomicAdd`) into an output buffer and read back to Delphi to drive VCL (`TDBGrid` via an `O(1)` lookup bitmask) or FireMonkey (`TStringGrid`) in real time.
     
@@ -38,7 +41,7 @@ All filter units are **100% framework-independent** (no `Vcl.*` or `FMX.*` depen
 | **`uDataSetGPUFilter.pas`** | **OpenGL 4.3** (Compute Shader + SSBO) | Windows (x86 / x64) | VCL & FireMonkey (FMX) |
 | **`uDataSetGLESFilter.pas`** | **OpenGL 4.3 / OpenGL ES 3.1** (WGL + headless EGL) | Windows, Android, Linux | FireMonkey (FMX) |
 | **`uDataSetVulkanFilter.pas`** | **Vulkan 1.1+** (embedded SPIR-V + raw `vulkan-1.dll` / `libvulkan.so`) | Windows, Linux, Android | VCL & FireMonkey (FMX) |
-| *`uDataSetMetalFilter.pas`* | *Apple Metal Compute (coming soon)* | *macOS, iOS* | *FireMonkey (FMX)* |
+| **`uDataSetMetalFilter.pas`** | **Apple Metal** (embedded MSL compute kernel + shared memory) | macOS, iOS *(community testing welcome)* | FireMonkey (FMX) |
     
 > 💡 **Cross-Platform & Mobile Support** inspired by **[Mauro Botta](https://github.com)** — enabling native GPU dataset filtering across VCL and FireMonkey (Windows, Linux, Android, and macOS/iOS).
     
